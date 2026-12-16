@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendar Sync — демо синхронизации Doctolib и Google Calendar</title>
+<meta name="description" content="Интерактивное демо Calendar Sync на вымышленных данных: двусторонняя синхронизация занятости между Doctolib Pro и Google Calendar.">
+<style>
+:root {
+  --bg: #f4f6f8; --surface: #fff; --text: #17212b; --muted: #5d6b78; --line: #e1e6eb;
+  --brand: #0f766e; --brand-soft: #e0f2ef; --doc: #2563eb; --doc-soft: #dbe7fd;
+  --goo: #d97706; --goo-soft: #fdecd3; --ok: #15803d; --ok-soft: #dcf3e3;
+  --warn: #b45309; --warn-soft: #fdf0d5; --err: #b91c1c; --err-soft: #fbe1e1;
+  --radius: 10px; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--text); background: var(--bg); }
+button, input, select { font: inherit; }
+a { color: var(--brand); }
+.demo-bar { background: #17212b; color: #e7edf2; font-size: 13px; padding: 7px 16px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.demo-bar a { color: #8ee0d5; }
+.hidden { display: none !important; }
+
+/* auth */
+.auth { min-height: calc(100vh - 34px); display: grid; place-items: center; padding: 24px; }
+.auth-card { width: 100%; max-width: 400px; background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); padding: 32px; }
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; }
+.logo-mark { width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(135deg, var(--doc), var(--brand) 55%, var(--goo)); display: grid; place-items: center; color: #fff; font-size: 16px; }
+.auth-card h1 { font-size: 22px; margin: 24px 0 4px; }
+.auth-card p.lead { color: var(--muted); margin: 0 0 20px; }
+label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+input[type=text], input[type=email], input[type=password], select { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--text); }
+input:focus, select:focus, button:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--text); cursor: pointer; font-weight: 500; }
+.btn:hover { background: #f7f9fa; }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.btn.primary:hover { background: #0c635c; }
+.btn:disabled { opacity: .55; cursor: default; }
+.btn.block { width: 100%; margin-top: 18px; }
+.auth-switch { text-align: center; margin-top: 16px; font-size: 14px; color: var(--muted); }
+.link { background: none; border: 0; color: var(--brand); cursor: pointer; padding: 0; text-decoration: underline; }
+.divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 18px 0 0; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* layout */
+.app { display: grid; grid-template-columns: 232px 1fr; min-height: calc(100vh - 34px); }
+.side { background: var(--surface); border-right: 1px solid var(--line); padding: 20px 12px; display: flex; flex-direction: column; gap: 4px; }
+.side .logo { padding: 0 8px 18px; font-size: 18px; }
+.nav { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; color: var(--text); text-decoration: none; }
+.nav:hover { background: #f2f5f7; }
+.nav.active { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+.nav .ico { width: 18px; text-align: center; }
+.side-foot { margin-top: auto; padding: 12px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); }
+.main { padding: 28px 32px 48px; max-width: 1180px; width: 100%; min-width: 0; }
+.week-wrap { overflow-x: auto; }
+.page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+.page-head h1 { margin: 0; font-size: 24px; }
+.page-head p { margin: 4px 0 0; color: var(--muted); }
+.grid { display: grid; gap: 16px; }
+.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; }
+.card h2 { font-size: 16px; margin: 0 0 12px; }
+.kpi .label { color: var(--muted); font-size: 13px; }
+.kpi .value { font-size: 28px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.kpi .sub { font-size: 13px; color: var(--muted); }
+.status-line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.b-ok { background: var(--ok-soft); color: var(--ok); }
+.b-warn { background: var(--warn-soft); color: var(--warn); }
+.b-err { background: var(--err-soft); color: var(--err); }
+.b-stop { background: #ece9fb; color: #5b3fc4; }
+.b-run { background: var(--brand-soft); color: var(--brand); }
+.b-doc { background: var(--doc-soft); color: var(--doc); }
+.b-goo { background: var(--goo-soft); color: var(--goo); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 14px; }
+th { color: var(--muted); font-weight: 500; font-size: 13px; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover td { background: #f8fafb; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.chart { display: flex; align-items: flex-end; gap: 10px; height: 150px; padding-top: 8px; }
+.bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; }
+.bar-stack { flex: 1; width: 100%; max-width: 44px; display: flex; flex-direction: column-reverse; border-radius: 6px; overflow: hidden; background: #f0f3f5; }
+.bar-stack span { display: block; }
+.bar-label { font-size: 12px; color: var(--muted); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 10px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.conn { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.conn:last-child { border-bottom: 0; }
+.conn .who { display: flex; gap: 12px; align-items: center; }
+.svc { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; font-weight: 700; color: #fff; flex: none; }
+.svc.doc { background: var(--doc); }
+.svc.goo { background: var(--goo); }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.chip { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; cursor: pointer; font-size: 13.5px; }
+.chip.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+.detail { background: #f8fafb; border-radius: 8px; padding: 12px 14px; margin-top: 6px; font-size: 13.5px; }
+.detail ol { margin: 6px 0 0; padding-left: 20px; }
+.form-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.days { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.day-toggle { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: #fff; cursor: pointer; min-width: 44px; }
+.day-toggle.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+.switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+.switch input { display: none; }
+.track { width: 40px; height: 22px; border-radius: 999px; background: #c9d2da; position: relative; transition: .15s; }
+.track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: .15s; }
+.switch input:checked + .track { background: var(--brand); }
+.switch input:checked + .track::after { left: 21px; }
+.slots { display: flex; gap: 8px; flex-wrap: wrap; }
+.slot { padding: 6px 10px; border-radius: 8px; background: #f2f5f7; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+
+/* week calendar */
+.week { display: grid; grid-template-columns: 48px repeat(7, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.week .hcell { padding: 8px 4px; text-align: center; font-size: 13px; border-bottom: 1px solid var(--line); background: #fafbfc; }
+.week .hcell.today { color: var(--brand); font-weight: 700; }
+.week .hcell .cab { display: block; font-size: 11px; color: var(--muted); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.times { position: relative; }
+.times div { position: absolute; right: 6px; font-size: 11px; color: var(--muted); transform: translateY(-50%); }
+.daycol { position: relative; border-left: 1px solid var(--line); background-image: linear-gradient(var(--line) 1px, transparent 1px); }
+.daycol.off { background-color: #f6f7f9; }
+.ev { position: absolute; left: 4px; right: 4px; border-radius: 6px; padding: 3px 6px; font-size: 11.5px; line-height: 1.25; overflow: hidden; cursor: pointer; border-left: 3px solid; }
+.ev.doc { background: var(--doc-soft); border-color: var(--doc); color: #1e3a8a; }
+.ev.goo { background: var(--goo-soft); border-color: var(--goo); color: #7c3d06; }
+.ev:hover { filter: brightness(.97); }
+.now-line { position: absolute; left: 0; right: 0; height: 2px; background: var(--err); z-index: 2; }
+
+/* run modal */
+.overlay { position: fixed; inset: 0; background: rgba(15,23,32,.45); display: grid; place-items: center; padding: 16px; z-index: 50; }
+.modal { background: #fff; border-radius: 14px; width: 100%; max-width: 460px; padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+.modal h2 { margin: 0 0 4px; font-size: 19px; }
+.steps { list-style: none; padding: 0; margin: 18px 0; }
+.steps li { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; color: var(--muted); }
+.steps li.done { color: var(--text); }
+.steps li.active { color: var(--text); font-weight: 600; }
+.step-ico { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); flex: none; display: grid; place-items: center; font-size: 12px; margin-top: 1px; }
+.steps li.done .step-ico { background: var(--ok); border-color: var(--ok); color: #fff; }
+.steps li.active .step-ico { border-color: var(--brand); border-top-color: transparent; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.result { background: var(--ok-soft); color: #14532d; border-radius: 8px; padding: 12px 14px; }
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #17212b; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 14px; z-index: 60; box-shadow: var(--shadow); max-width: calc(100% - 32px); }
+.btn-google { gap: 10px; }
+.g-mark { width: 20px; height: 20px; border-radius: 50%; background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); display: inline-grid; place-items: center; flex: none; }
+.g-mark::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+.demo-note { background: #fff7e0; color: #7a5200; border-radius: 8px; padding: 8px 12px; font-size: 13px; margin: 12px 0 0; }
+.acct { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; margin-top: 10px; }
+.acct:hover { background: #f7f9fa; border-color: var(--brand); }
+.acct:disabled { cursor: default; opacity: .55; background: #fff; border-color: var(--line); }
+.avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 700; flex: none; }
+.scopes { list-style: none; padding: 0; margin: 14px 0 0; }
+.scopes li { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.scopes li:last-child { border-bottom: 0; }
+.otp { display: flex; gap: 8px; justify-content: center; margin: 18px 0 6px; }
+.otp span { width: 44px; height: 52px; border: 1px solid var(--line); border-radius: 8px; display: grid; place-items: center; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; background: #fafbfc; }
+.otp span.filled { border-color: var(--brand); background: #fff; }
+.modal-steps { display: flex; gap: 6px; margin-bottom: 14px; }
+.modal-steps i { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+.modal-steps i.on { background: var(--brand); }
+.onboard-step { display: flex; gap: 14px; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.onboard-step:last-child { border-bottom: 0; }
+
+@media (max-width: 900px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  table { display: block; overflow-x: auto; }
+  .side { flex-direction: row; overflow-x: auto; padding: 10px; border-right: 0; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; gap: 2px; }
+  .side .logo, .side-foot { display: none; }
+  .nav { white-space: nowrap; padding: 8px 10px; }
+  .main { padding: 20px 16px 40px; }
+  .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g2, .form-row { grid-template-columns: 1fr; }
+  .week { grid-template-columns: 40px repeat(7, minmax(84px, 1fr)); min-width: 640px; }
+  .hide-sm { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="demo-bar">
+  <span>Демо на вымышленных данных · интерфейс Calendar Sync, сервер не нужен, ничего никуда не отправляется</span>
+  <a href="https://github.com/IvanBely/calendar-sync">О проекте</a>
+  <button class="link" style="color:#8ee0d5" data-action="reset">Сбросить демо</button>
+</div>
+
+<!-- Login -->
+<section id="view-login" class="auth hidden">
+  <form class="auth-card" data-form="login" novalidate>
+    <div class="logo"><span class="logo-mark">⇄</span>Calendar Sync</div>
+    <h1>Вход</h1>
+    <p class="lead">Синхронизация занятости между Doctolib и Google Calendar</p>
+    <label for="login-email">Email</label>
+    <input id="login-email" type="email" value="anna.martin@example.com" autocomplete="off">
+    <label for="login-pass">Пароль</label>
+    <input id="login-pass" type="password" value="demo-demo" autocomplete="off">
+    <button class="btn primary block" type="submit">Войти</button>
+    <div class="divider">или</div>
+    <button class="btn block btn-google" type="button" data-auth="google-login" style="margin-top:12px"><span class="g-mark"></span>Войти через Google</button>
+    <button class="btn block" type="button" data-action="demo-login" style="margin-top:8px">Сразу в демо-аккаунт, без входа</button>
+    <p class="demo-note">Данные уже подставлены. Настоящие email, пароль и коды вводить не нужно — всё остаётся в этом браузере.</p>
+    <div class="auth-switch">Нет аккаунта? <button class="link" type="button" data-go="register">Зарегистрироваться</button></div>
+  </form>
+</section>
+
+<!-- Register -->
+<section id="view-register" class="auth hidden">
+  <form class="auth-card" data-form="register" novalidate>
+    <div class="logo"><span class="logo-mark">⇄</span>Calendar Sync</div>
+    <h1>Регистрация</h1>
+    <p class="lead">Подойдут любые выдуманные данные — это демо, ничего не отправляется</p>
+    <label for="reg-name">Имя</label>
+    <input id="reg-name" type="text" placeholder="Анна Мартен" autocomplete="off">
+    <label for="reg-email">Email</label>
+    <input id="reg-email" type="email" placeholder="you@example.com" autocomplete="off">
+    <label for="reg-pass">Пароль</label>
+    <input id="reg-pass" type="password" placeholder="минимум 8 символов" autocomplete="off">
+    <button class="btn primary block" type="submit">Создать аккаунт</button>
+    <div class="divider">или</div>
+    <button class="btn block btn-google" type="button" data-auth="google-register" style="margin-top:12px"><span class="g-mark"></span>Зарегистрироваться через Google</button>
+    <div class="auth-switch">Уже есть аккаунт? <button class="link" type="button" data-go="login">Войти</button></div>
+  </form>
+</section>
+
+<!-- App shell -->
+<div id="app" class="app hidden">
+  <nav class="side" aria-label="Разделы">
+    <div class="logo"><span class="logo-mark">⇄</span>Calendar Sync</div>
+    <a class="nav" href="#dashboard" data-nav="dashboard"><span class="ico">◧</span>Обзор</a>
+    <a class="nav" href="#history" data-nav="history"><span class="ico">≡</span>История запусков</a>
+    <a class="nav" href="#calendar" data-nav="calendar"><span class="ico">▦</span>Неделя</a>
+    <a class="nav" href="#schedule" data-nav="schedule"><span class="ico">◷</span>Расписание</a>
+    <a class="nav" href="#profile" data-nav="profile"><span class="ico">◉</span>Профиль</a>
+    <div class="side-foot"><div id="side-user"></div><button class="link small" data-action="logout">Выйти</button></div>
+  </nav>
+  <main class="main" id="main"></main>
+</div>
+
+<div id="overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="run-title"></div>
+<div id="toast" class="toast hidden" role="status"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- time: everything is kept as wall-clock time of the chosen zone, stored in UTC fields ----------
+  const HOUR = 3600e3, DAY = 24 * HOUR;
+  const PENDING = 8.64e15; // history starts only after both services are connected
+  const DAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+  const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+
+  function wallNow(zone) {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+      timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+    }).formatToParts(new Date()).map(p => [p.type, p.value]));
+    return Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
+  }
+  const startOfDay = t => t - (t % DAY);
+  const weekday = t => (new Date(t).getUTCDay() + 6) % 7; // 0 = Monday
+  const pad = n => String(n).padStart(2, '0');
+  const hm = t => `${pad(new Date(t).getUTCHours())}:${pad(new Date(t).getUTCMinutes())}`;
+  const dm = t => `${new Date(t).getUTCDate()} ${MONTHS[new Date(t).getUTCMonth()]}`;
+  function dayLabel(t, now) {
+    const d = (startOfDay(now) - startOfDay(t)) / DAY;
+    if (d === 0) return 'сегодня';
+    if (d === 1) return 'вчера';
+    if (d === -1) return 'завтра';
+    return `${DAYS_SHORT[weekday(t)]}, ${dm(t)}`;
+  }
+  const when = (t, now) => `${dayLabel(t, now)}, ${hm(t)}`;
+  function ago(t, now) {
+    const m = Math.round((now - t) / 60e3);
+    if (m < 1) return 'только что';
+    if (m < 60) return `${m} мин назад`;
+    const h = Math.floor(m / 60);
+    return h < 24 ? `${h} ч ${m % 60} мин назад` : `${Math.floor(h / 24)} дн назад`;
+  }
+  function inMinutes(t, now) {
+    const m = Math.max(0, Math.round((t - now) / 60e3));
+    return m < 60 ? `через ${m} мин` : `через ${Math.floor(m / 60)} ч ${m % 60} мин`;
+  }
+
+  // ---------- state ----------
+  const KEY = 'calendar-sync-demo-v1';
+  const defaults = () => ({
+    user: null,
+    schedule: { enabled: true, every: 3, from: 8, to: 24, zone: 'Europe/Paris', days: [true, true, true, true, true, true, true] },
+    manualRuns: [],
+    historyFrom: 0,
+    connected: { doctolib: true, google: true }
+  });
+  let state = load();
+  function load() {
+    try { return Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY)) || {}); }
+    catch { return defaults(); }
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode: demo still works */ } }
+
+  const CABINETS = { 0: 'Кабинет «Центр»', 1: 'Кабинет «Центр»', 2: 'Клиника «Мимоза»', 3: 'Кабинет «Набережная»', 5: 'Клиника «Мимоза»' };
+  const cabinetOf = t => CABINETS[weekday(t)] || null;
+
+  // deterministic pseudo-random, so the same day looks the same after reload
+  function rng(seed) {
+    return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+
+  function slotsForDay(dayStart, s) {
+    if (!s.days[weekday(dayStart)]) return [];
+    const out = [];
+    for (let h = s.from; h < s.to; h += s.every) out.push(dayStart + h * HOUR);
+    return out;
+  }
+  function nextRuns(now, s, count) {
+    if (!s.enabled) return [];
+    const out = [];
+    for (let d = 0; d < 14 && out.length < count; d++) {
+      for (const t of slotsForDay(startOfDay(now) + d * DAY, s)) if (t > now && out.length < count) out.push(t);
+    }
+    return out;
+  }
+
+  // ---------- generated history ----------
+  const STEPS_OK = ['Doctolib: прочитано расписание на 14 дней', 'Google: прочитана занятость 3 календарей', 'Построен план изменений', 'Изменения записаны и проверены'];
+  function buildRuns(now) {
+    const s = defaults().schedule;
+    const r = rng(Math.floor(startOfDay(now) / DAY));
+    const slots = [];
+    for (let d = 7; d >= 0; d--) for (const t of slotsForDay(startOfDay(now) - d * DAY, s)) if (t <= now) slots.push(t);
+    const n = slots.length;
+    // scripted incidents at fixed positions from the end, so they are always visible this week
+    const incidents = {
+      [n - 31]: { status: 'err', title: 'Doctolib: сессия истекла', message: 'Кабинет Doctolib попросил повторный вход. Запись не выполнялась, данные не менялись. Нужно переподключить Doctolib в профиле.' },
+      [n - 30]: { status: 'err', title: 'Doctolib: сессия истекла', message: 'Ожидает повторного входа. Запуск пропущен без изменений.' },
+      [n - 29]: { status: 'ok', note: 'После повторного входа: догнали изменения за пропущенные 6 часов.' },
+      [n - 18]: { status: 'warn', title: 'Google: превышен лимит запросов', message: 'Google ответил 429. Повтор через 30 секунд прошёл успешно — изменения записаны.' },
+      [n - 9]: { status: 'stop', title: 'Остановлено для проверки', message: 'Форма отсутствия в Doctolib изменилась: поле «Кабинет» не найдено. Запись остановлена до проверки, план сохранён, ничего не создано наполовину.' },
+      [n - 8]: { status: 'ok', note: 'Адаптер формы обновлён, сохранённый план применён.' }
+    };
+    return slots.map((at, i) => {
+      const inc = incidents[i] || { status: 'ok' };
+      const writes = inc.status === 'ok' || inc.status === 'warn';
+      const created = writes ? Math.floor(r() * 4) : 0;
+      const moved = writes && r() < 0.35 ? 1 + Math.floor(r() * 2) : 0;
+      const deleted = writes && r() < 0.2 ? 1 : 0;
+      return {
+        id: 'r' + at, at, trigger: 'schedule', status: inc.status, title: inc.title || '', message: inc.message || '', note: inc.note || '',
+        created: inc.note && writes ? created + 3 : created, moved, deleted,
+        readDoctolib: 38 + Math.floor(r() * 30), readGoogle: 6 + Math.floor(r() * 9),
+        duration: inc.status === 'err' ? 4 + Math.floor(r() * 4) : 41 + Math.floor(r() * 40)
+      };
+    });
+  }
+  function allRuns(now) {
+    return buildRuns(now).filter(r => r.at >= state.historyFrom).concat(state.manualRuns.filter(m => m.at <= now && m.at > now - 8 * DAY)).sort((a, b) => b.at - a.at);
+  }
+
+  // ---------- rendering helpers ----------
+  const $ = sel => document.querySelector(sel);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const STATUS = {
+    ok: ['b-ok', 'Успешно'], warn: ['b-warn', 'Успешно с повтором'], err: ['b-err', 'Ошибка'], stop: ['b-stop', 'Остановлено'], run: ['b-run', 'Идёт']
+  };
+  const badge = st => `<span class="badge ${STATUS[st][0]}">${STATUS[st][1]}</span>`;
+  const changes = r => (r.created || r.moved || r.deleted)
+    ? [r.created && `+${r.created} созд.`, r.moved && `${r.moved} перен.`, r.deleted && `−${r.deleted} удал.`].filter(Boolean).join(' · ')
+    : '<span class="muted">без изменений</span>';
+  function toast(text) {
+    const el = $('#toast'); el.textContent = text; el.classList.remove('hidden');
+    clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hidden'), 2800);
+  }
+
+  // ---------- views ----------
+  function viewDashboard() {
+    const now = wallNow(state.schedule.zone);
+    const runs = allRuns(now);
+    const next = nextRuns(now, state.schedule, 1)[0];
+    if (!runs.length) return `
+      <div class="page-head">
+        <div><h1>Здравствуйте, ${esc(state.user.name.split(' ')[0])}</h1><p>Doctolib и Google подключены — синхронизация готова</p></div>
+        <button class="btn primary" data-action="run">▶ Запустить сейчас</button>
+      </div>
+      <div class="card">
+        <h2>Запусков ещё не было</h2>
+        <p class="muted" style="margin:0">${next ? `Первая сверка по расписанию — <strong style="color:var(--text)">${when(next, now)}</strong>, ${inMinutes(next, now)}. ` : ''}Можно не ждать: нажмите «Запустить сейчас». Статистика и история появятся после первого запуска.</p>
+      </div>`;
+    const last = runs[0];
+    const lastOk = runs.find(r => r.status === 'ok' || r.status === 'warn');
+    const week = runs.filter(r => r.at > now - 7 * DAY);
+    const sum = k => week.reduce((a, r) => a + r[k], 0);
+    const okCount = week.filter(r => r.status === 'ok' || r.status === 'warn').length;
+    const problems = week.filter(r => r.status === 'err' || r.status === 'stop').length;
+    const ok = last.status === 'ok' || last.status === 'warn';
+
+    const days = [];
+    for (let d = 6; d >= 0; d--) {
+      const ds = startOfDay(now) - d * DAY;
+      const inDay = runs.filter(r => r.at >= ds && r.at < ds + DAY);
+      days.push({ ds, ok: inDay.filter(r => r.status === 'ok' || r.status === 'warn').length, bad: inDay.filter(r => r.status === 'err' || r.status === 'stop').length });
+    }
+    const max = Math.max(6, ...days.map(d => d.ok + d.bad));
+
+    return `
+      <div class="page-head">
+        <div><h1>Здравствуйте, ${esc(state.user.name.split(' ')[0])}</h1><p>Обзор синхронизации Doctolib ⇄ Google Calendar за неделю</p></div>
+        <button class="btn primary" data-action="run">▶ Запустить сейчас</button>
+      </div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="status-line">
+          <span class="dot" style="background:${ok ? 'var(--ok)' : 'var(--err)'}"></span>
+          <strong>${ok ? 'Синхронизация работает' : 'Требуется внимание'}</strong>
+          <span class="muted">Последний запуск: ${when(last.at, now)} (${ago(last.at, now)}) ${badge(last.status)}</span>
+        </div>
+        <div class="muted small" style="margin-top:6px">
+          ${next ? `Следующий по расписанию: <strong style="color:var(--text)">${when(next, now)}</strong> — ${inMinutes(next, now)}` : 'Расписание выключено — только ручной запуск'}
+          · последняя успешная сверка ${lastOk ? ago(lastOk.at, now) : '—'}
+        </div>
+      </div>
+      <div class="grid g4" style="margin-bottom:16px">
+        <div class="card kpi"><div class="label">Запусков за 7 дней</div><div class="value">${week.length}</div><div class="sub">${okCount} успешных · ${problems} с проблемой</div></div>
+        <div class="card kpi"><div class="label">Блоков создано</div><div class="value">${sum('created')}</div><div class="sub">в обе стороны</div></div>
+        <div class="card kpi"><div class="label">Перенесено / удалено</div><div class="value">${sum('moved')} / ${sum('deleted')}</div><div class="sub">переносы и отмены</div></div>
+        <div class="card kpi"><div class="label">Доля успешных</div><div class="value">${Math.round(okCount / Math.max(1, week.length) * 100)}%</div><div class="sub">ошибки не меняют данные</div></div>
+      </div>
+      <div class="grid g2">
+        <div class="card">
+          <h2>Запуски по дням</h2>
+          <div class="chart" role="img" aria-label="Количество запусков по дням за неделю">
+            ${days.map(d => `<div class="bar-col">
+              <div class="bar-stack" title="${d.ok} успешных, ${d.bad} с проблемой">
+                <span style="height:${d.ok / max * 100}%;background:var(--brand)"></span>
+                <span style="height:${d.bad / max * 100}%;background:var(--err)"></span>
+              </div><div class="bar-label">${DAYS_SHORT[weekday(d.ds)]}</div></div>`).join('')}
+          </div>
+          <div class="legend"><span><i style="background:var(--brand)"></i>успешно</span><span><i style="background:var(--err)"></i>ошибка или остановка</span></div>
+        </div>
+        <div class="card">
+          <h2>Последние запуски</h2>
+          <table><tbody>
+            ${runs.slice(0, 5).map(r => `<tr class="clickable" data-open-run="${r.id}">
+              <td class="num">${when(r.at, now)}</td><td>${badge(r.status)}</td><td class="small">${r.title ? esc(r.title) : changes(r)}</td></tr>`).join('')}
+          </tbody></table>
+          <div style="margin-top:10px"><a href="#history">Вся история →</a></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>Подключения</h2>
+        ${connRow('doc', 'D', 'Doctolib Pro', state.connected.doctolib ? 'Подключён · сессия действительна ещё 9 дней' : 'Не подключён', state.connected.doctolib)}
+        ${connRow('goo', 'G', 'Google Calendar', state.connected.google ? `${esc(state.user.email)} · 3 календаря` : 'Не подключён', state.connected.google)}
+      </div>`;
+  }
+  function connRow(cls, letter, name, sub, on) {
+    return `<div class="conn"><div class="who"><div class="svc ${cls}">${letter}</div><div><strong>${name}</strong><div class="muted small">${sub}</div></div></div>
+      ${on ? '<span class="badge b-ok">Активно</span>' : '<span class="badge b-err">Нет связи</span>'}</div>`;
+  }
+
+  let historyFilter = 'all', openRun = null;
+  function viewHistory() {
+    const now = wallNow(state.schedule.zone);
+    const runs = allRuns(now).filter(r => historyFilter === 'all' || (historyFilter === 'problems' ? (r.status !== 'ok') : r.trigger === 'manual'));
+    const chip = (id, label) => `<button class="chip ${historyFilter === id ? 'active' : ''}" data-filter="${id}">${label}</button>`;
+    return `
+      <div class="page-head">
+        <div><h1>История запусков</h1><p>Каждый запуск сверяет обе стороны на 14 дней вперёд. Нажмите на строку, чтобы увидеть шаги.</p></div>
+        <button class="btn primary" data-action="run">▶ Запустить сейчас</button>
+      </div>
+      <div class="card">
+        <div class="filters">${chip('all', 'Все')}${chip('problems', 'Ошибки и повторы')}${chip('manual', 'Ручные')}</div>
+        <table>
+          <thead><tr><th>Когда</th><th>Статус</th><th class="hide-sm">Запуск</th><th>Изменения</th><th class="hide-sm">Прочитано</th><th class="hide-sm">Длит.</th></tr></thead>
+          <tbody>
+          ${runs.length ? runs.map(r => `
+            <tr class="clickable" data-open-run="${r.id}">
+              <td class="num">${when(r.at, now)}</td>
+              <td>${badge(r.status)}${r.title ? `<div class="small" style="margin-top:4px">${esc(r.title)}</div>` : ''}</td>
+              <td class="hide-sm small">${r.trigger === 'manual' ? 'вручную' : 'по расписанию'}</td>
+              <td class="small">${changes(r)}</td>
+              <td class="hide-sm small num">Doctolib ${r.readDoctolib} · Google ${r.readGoogle}</td>
+              <td class="hide-sm small num">${r.duration} с</td>
+            </tr>
+            ${openRun === r.id ? `<tr><td colspan="6">${runDetail(r)}</td></tr>` : ''}`).join('')
+          : '<tr><td colspan="6" class="muted">Нет запусков по этому фильтру</td></tr>'}
+          </tbody>
+        </table>
+      </div>`;
+  }
+  function runDetail(r) {
+    const steps = r.status === 'err'
+      ? ['Doctolib: проверка сессии — <strong>нужен повторный вход</strong>', 'Чтение и запись пропущены, данные не менялись']
+      : r.status === 'stop'
+        ? [STEPS_OK[0], STEPS_OK[1], STEPS_OK[2], 'Запись: форма не совпала с ожидаемой — <strong>остановлено до проверки</strong>']
+        : STEPS_OK.map((s, i) => i === 3 && r.status === 'warn' ? s + ' (после повтора)' : s);
+    return `<div class="detail">
+      ${r.message ? `<div>${esc(r.message)}</div>` : ''}${r.note ? `<div>${esc(r.note)}</div>` : ''}
+      <ol>${steps.map(s => `<li>${s}</li>`).join('')}</ol>
+      <div class="muted small" style="margin-top:6px">Читается только занятость: названия и описания событий не передаются.</div></div>`;
+  }
+
+  function viewCalendar() {
+    const now = wallNow(state.schedule.zone);
+    const monday = startOfDay(now) - weekday(now) * DAY;
+    const START = 8, END = 20, PX = 44; // pixels per hour
+    const r = rng(Math.floor(monday / DAY) + 7);
+    const events = [];
+    for (let d = 0; d < 7; d++) {
+      const ds = monday + d * DAY;
+      if (cabinetOf(ds)) {
+        // Doctolib appointments, merged into busy blocks (no patient data)
+        const blocks = d === 5 ? [[9, 12.5]] : [[9, 9.5 + Math.floor(r() * 3) * 0.5 + 1.5], [14, 15.5 + Math.floor(r() * 4) * 0.5]];
+        for (const [a, b] of blocks) events.push({ d, a, b, src: 'doc', title: 'Приёмы · Doctolib', info: `Занятость из Doctolib (${cabinetOf(ds)}) → календарь Google «Calendar Sync — приёмы». Перенесено только время, без данных пациентов.` });
+      }
+    }
+    const personal = [[1, 12.5, 13.5, 'Обед с коллегой'], [2, 17, 18.5, 'Спорт'], [3, 13, 14, 'Банк'], [5, 14, 15, 'Семья']];
+    for (const [d, a, b] of personal) events.push({ d, a, b, src: 'goo', title: 'Занято · Google', info: `Личное событие в Google → отсутствие «Google» в Doctolib${CABINETS[d] ? ` (${CABINETS[d]})` : ''}. Пациенты не могут записаться на это время. Название события в Doctolib не передаётся.` });
+
+    const height = (END - START) * PX;
+    const nowTop = ((now - startOfDay(now)) / HOUR - START) * PX;
+    let html = `
+      <div class="page-head"><div><h1>Неделя</h1><p>${dm(monday)} — ${dm(monday + 6 * DAY)} · ${esc(state.schedule.zone)} · нажмите на блок, чтобы увидеть, откуда он</p></div>
+      <div class="legend" style="margin:0"><span><i style="background:var(--doc)"></i>из Doctolib в Google</span><span><i style="background:var(--goo)"></i>из Google в Doctolib</span></div></div>
+      <div class="card"><div class="week-wrap"><div class="week">
+      <div class="hcell"></div>`;
+    for (let d = 0; d < 7; d++) {
+      const ds = monday + d * DAY;
+      html += `<div class="hcell ${ds === startOfDay(now) ? 'today' : ''}">${DAYS_SHORT[d]} ${new Date(ds).getUTCDate()}<span class="cab">${cabinetOf(ds) || 'не синхронизируется'}</span></div>`;
+    }
+    html += `<div class="times" style="height:${height}px">${Array.from({ length: END - START }, (_, i) => i ? `<div style="top:${i * PX}px">${START + i}:00</div>` : '').join('')}</div>`;
+    for (let d = 0; d < 7; d++) {
+      const ds = monday + d * DAY;
+      html += `<div class="daycol ${cabinetOf(ds) ? '' : 'off'}" style="height:${height}px;background-size:100% ${PX}px">`;
+      for (const e of events.filter(e => e.d === d)) {
+        html += `<div class="ev ${e.src}" style="top:${(e.a - START) * PX}px;height:${(e.b - e.a) * PX - 2}px" data-info="${esc(e.info)}" title="${esc(e.info)}">
+          <strong>${pad(Math.floor(e.a))}:${e.a % 1 ? '30' : '00'}–${pad(Math.floor(e.b))}:${e.b % 1 ? '30' : '00'}</strong><br>${e.title}</div>`;
+      }
+      if (ds === startOfDay(now) && nowTop > 0 && nowTop < height) html += `<div class="now-line" style="top:${nowTop}px"></div>`;
+      html += `</div>`;
+    }
+    html += `</div></div><div id="ev-info" class="detail" style="margin-top:12px">Пятница и воскресенье не синхронизируются — так настроено в профиле.</div></div>`;
+    return html;
+  }
+
+  function viewSchedule() {
+    const s = state.schedule;
+    const now = wallNow(s.zone);
+    const opt = (v, cur, label) => `<option value="${v}" ${v == cur ? 'selected' : ''}>${label}</option>`;
+    const hours = (cur, from, to) => Array.from({ length: to - from + 1 }, (_, i) => opt(from + i, cur, `${pad(from + i)}:00`)).join('');
+    const upcoming = nextRuns(now, s, 8);
+    return `
+      <div class="page-head"><div><h1>Расписание</h1><p>Когда сервис сам сверяет Doctolib и Google. Ручной запуск доступен всегда.</p></div>
+        <button class="btn primary" data-action="run">▶ Запустить сейчас</button></div>
+      <div class="grid g2">
+        <div class="card">
+          <label class="switch"><input type="checkbox" data-sched="enabled" ${s.enabled ? 'checked' : ''}><span class="track"></span><strong>Автоматическая синхронизация</strong></label>
+          <div class="form-row" style="margin-top:8px">
+            <div><label for="s-every">Интервал</label><select id="s-every" data-sched="every">${[1, 2, 3, 4, 6].map(h => opt(h, s.every, `каждые ${h} ч`)).join('')}</select></div>
+            <div><label for="s-from">С</label><select id="s-from" data-sched="from">${hours(s.from, 0, 23)}</select></div>
+            <div><label for="s-to">До</label><select id="s-to" data-sched="to">${hours(s.to, 1, 24)}</select></div>
+          </div>
+          <label for="s-zone">Часовой пояс</label>
+          <select id="s-zone" data-sched="zone">${opt('Europe/Paris', s.zone, 'Europe/Paris — Париж')}${opt('Europe/Moscow', s.zone, 'Europe/Moscow — Москва')}${opt('Europe/London', s.zone, 'Europe/London — Лондон')}</select>
+          <label>Дни</label>
+          <div class="days">${DAYS_SHORT.map((d, i) => `<button type="button" class="day-toggle ${s.days[i] ? 'on' : ''}" data-day="${i}" aria-pressed="${s.days[i]}">${d}</button>`).join('')}</div>
+          <p class="muted small" style="margin:14px 0 0">Сверка охватывает 14 дней вперёд. Переход на летнее время и события через полночь учитываются.</p>
+        </div>
+        <div class="card">
+          <h2>Ближайшие запуски</h2>
+          ${upcoming.length ? `<div class="slots">${upcoming.map(t => `<span class="slot">${when(t, now)}</span>`).join('')}</div>
+            <p class="muted small">Следующий — ${inMinutes(upcoming[0], now)}.</p>` : '<p class="muted">Автоматическая синхронизация выключена.</p>'}
+          <h2 style="margin-top:18px">Если запуск не удался</h2>
+          <ul class="small" style="padding-left:18px;margin:0">
+            <li>Ошибка до записи — данные не меняются, следующий запуск повторит сверку.</li>
+            <li>Неожиданная форма в Doctolib — запись останавливается, план сохраняется.</li>
+            <li>Истекла сессия — в обзоре появится просьба переподключить Doctolib.</li>
+          </ul>
+        </div>
+      </div>`;
+  }
+
+  function viewProfile() {
+    const u = state.user;
+    const cab = [['Пн, Вт', 'Кабинет «Центр»', 'Calendar Sync — Центр'], ['Ср, Сб', 'Клиника «Мимоза»', 'Calendar Sync — Мимоза'], ['Чт', 'Кабинет «Набережная»', 'Calendar Sync — Набережная'], ['Пт, Вс', '—', 'не синхронизируются']];
+    const pending = !state.connected.doctolib || !state.connected.google;
+    return `
+      <div class="page-head"><div><h1>Профиль</h1><p>Аккаунт, подключения и правила кабинетов</p></div></div>
+      ${pending ? `<div class="card" style="margin-bottom:16px;border-left:4px solid var(--brand)">
+        <h2>Настройка за 2 шага</h2>
+        <div class="onboard-step"><div><strong>1. Подключить Doctolib Pro</strong><div class="muted small">Вход выполняется в защищённом браузере сервиса; пароль не хранится в открытом виде</div></div>
+          ${state.connected.doctolib ? '<span class="badge b-ok">Готово</span>' : '<button class="btn primary" data-connect="doctolib">Подключить</button>'}</div>
+        <div class="onboard-step"><div><strong>2. Подключить Google Calendar</strong><div class="muted small">OAuth Google: только занятость и отдельные календари Calendar Sync</div></div>
+          ${state.connected.google ? '<span class="badge b-ok">Готово</span>' : '<button class="btn primary" data-connect="google">Подключить</button>'}</div>
+      </div>` : ''}
+      <div class="grid g2">
+        <div class="card">
+          <h2>Аккаунт</h2>
+          <table><tbody>
+            <tr><th>Имя</th><td>${esc(u.name)}</td></tr>
+            <tr><th>Email</th><td>${esc(u.email)}</td></tr>
+            <tr><th>Вход</th><td>${u.via === 'google' ? 'Google' : 'Email и пароль'} + код подтверждения <span class="badge b-ok">2FA включена</span></td></tr>
+            <tr><th>Тариф</th><td>Пилот</td></tr>
+            <tr><th>С нами с</th><td>${esc(u.since)}</td></tr>
+          </tbody></table>
+        </div>
+        <div class="card">
+          <h2>Подключения</h2>
+          ${connRow('doc', 'D', 'Doctolib Pro', state.connected.doctolib ? 'Сессия действительна ещё 9 дней' : 'Не подключён', state.connected.doctolib)}
+          ${connRow('goo', 'G', 'Google Calendar', state.connected.google ? esc(u.email) : 'Не подключён', state.connected.google)}
+          <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+            <button class="btn" data-action="reconnect">Переподключить Doctolib</button>
+            <button class="btn" data-action="revoke">Отключить Google</button>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>Кабинеты по дням недели</h2>
+        <table><thead><tr><th>Дни</th><th>Кабинет в Doctolib</th><th>Календарь в Google</th></tr></thead>
+        <tbody>${cab.map(c => `<tr><td>${c[0]}</td><td>${c[1]}</td><td>${c[2]}</td></tr>`).join('')}</tbody></table>
+        <p class="muted small" style="margin:12px 0 0">Личные события из календаря Google «Консультации» блокируют окна в кабинете того дня. Собственные календари Calendar Sync в обратное чтение не попадают — так блоки не «отражаются» туда-обратно.</p>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>Данные и приватность</h2>
+        <ul class="small" style="padding-left:18px;margin:0">
+          <li>Читается только занятость — время начала и конца. Названия, описания и данные пациентов не передаются.</li>
+          <li>Сервис меняет только свои блоки: «Doctolib» в Google и «Google» в Doctolib.</li>
+          <li>Токены Google и сессия Doctolib хранятся зашифрованными на сервере.</li>
+        </ul>
+      </div>`;
+  }
+
+  // ---------- run now ----------
+  let running = false;
+  function runNow() {
+    if (running) return;
+    if (!state.connected.doctolib || !state.connected.google) { location.hash = '#profile'; toast('Сначала подключите Doctolib и Google'); return; }
+    running = true;
+    const steps = ['Проверяю сессию Doctolib', 'Читаю расписание Doctolib на 14 дней', 'Читаю занятость Google (3 календаря)', 'Строю план изменений', 'Записываю и проверяю результат'];
+    const ov = $('#overlay');
+    let i = 0;
+    const draw = (resultHtml) => {
+      ov.innerHTML = `<div class="modal"><h2 id="run-title">Синхронизация</h2><div class="muted small">Ручной запуск · ${esc(state.schedule.zone)}</div>
+        <ul class="steps">${steps.map((s, k) => `<li class="${k < i ? 'done' : k === i && !resultHtml ? 'active' : ''}"><span class="step-ico">${k < i ? '✓' : ''}</span>${s}</li>`).join('')}</ul>
+        ${resultHtml || ''}
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px">${resultHtml ? '<button class="btn" data-action="close-run">Закрыть</button><button class="btn primary" data-action="open-history">К истории</button>' : '<button class="btn" disabled>Идёт сверка…</button>'}</div></div>`;
+    };
+    ov.classList.remove('hidden');
+    draw();
+    const tick = () => {
+      i++;
+      if (i < steps.length) { draw(); setTimeout(tick, 650 + Math.random() * 500); return; }
+      const created = 1 + Math.floor(Math.random() * 3), moved = Math.random() < 0.5 ? 1 : 0;
+      const run = { id: 'm' + Date.now(), at: wallNow(state.schedule.zone), trigger: 'manual', status: 'ok', title: '', message: '', note: '',
+        created, moved, deleted: 0, readDoctolib: 52, readGoogle: 11, duration: 4 };
+      state.manualRuns.push(run); save();
+      draw(`<div class="result"><strong>Готово за 4 с.</strong> Создано блоков: ${created}${moved ? `, перенесено: ${moved}` : ''}. Повторный запуск ничего не продублирует.</div>`);
+      running = false;
+      render();
+    };
+    setTimeout(tick, 700);
+  }
+
+  // ---------- routing ----------
+  const VIEWS = { dashboard: viewDashboard, history: viewHistory, calendar: viewCalendar, schedule: viewSchedule, profile: viewProfile };
+  function route() { return (location.hash || '').slice(1) || (state.user ? 'dashboard' : 'login'); }
+  function render() {
+    const r = route();
+    const authed = !!state.user;
+    $('#view-login').classList.toggle('hidden', authed || r !== 'login' && r !== '');
+    $('#view-register').classList.toggle('hidden', authed || r !== 'register');
+    if (!authed && r !== 'login' && r !== 'register') { location.replace('#login'); return; }
+    if (authed && (r === 'login' || r === 'register')) { location.replace('#dashboard'); return; }
+    $('#app').classList.toggle('hidden', !authed);
+    if (!authed) return;
+    const view = VIEWS[r] || viewDashboard;
+    $('#main').innerHTML = view();
+    document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === (VIEWS[r] ? r : 'dashboard')));
+    $('#side-user').innerHTML = `<strong>${esc(state.user.name)}</strong><br>${esc(state.user.email)}`;
+  }
+
+  // ---------- sign-in: Google (mock) and second factor ----------
+  const DEMO_USER = { name: 'Анна Мартен', email: 'anna.martin@example.com' };
+  let auth = null; // { mode: 'google-login' | 'google-register' | 'password', step, email }
+  function authSteps(mode) { return mode === 'password' ? ['otp'] : ['account', 'consent', 'otp']; }
+  function drawAuth() {
+    const ov = $('#overlay');
+    const steps = authSteps(auth.mode), k = steps.indexOf(auth.step);
+    const bar = steps.length > 1 ? `<div class="modal-steps">${steps.map((_, i) => `<i class="${i <= k ? 'on' : ''}"></i>`).join('')}</div>` : '';
+    const close = '<button class="btn" data-auth="cancel">Отмена</button>';
+    let body = '';
+    if (auth.step === 'account') body = `
+      <h2 id="run-title"><span class="g-mark" style="vertical-align:-4px;margin-right:8px"></span>Выберите аккаунт Google</h2>
+      <div class="muted small">для входа в Calendar Sync</div>
+      <button class="acct" data-auth="pick"><span class="avatar">А</span><span><strong>${DEMO_USER.name}</strong><br><span class="muted small">${DEMO_USER.email}</span></span></button>
+      <button class="acct" disabled><span class="avatar" style="background:#c9d2da">+</span><span>Другой аккаунт<br><span class="muted small">в демо недоступно</span></span></button>
+      <p class="demo-note">Имитация экрана Google: вымышленный аккаунт, пароль не запрашивается.</p>
+      <div style="display:flex;justify-content:flex-end;margin-top:16px">${close}</div>`;
+    else if (auth.step === 'consent') body = `
+      <h2 id="run-title">Calendar Sync запрашивает доступ</h2>
+      <div class="muted small">${DEMO_USER.email}</div>
+      <ul class="scopes">
+        <li>◷ <span>Видеть занятость календарей — только время, без названий событий</span></li>
+        <li>▦ <span>Создавать и менять события в календарях Calendar Sync</span></li>
+        <li>◉ <span>Имя и адрес почты для профиля</span></li>
+      </ul>
+      <p class="muted small" style="margin:12px 0 0">Доступ можно отозвать в любой момент в профиле или в настройках аккаунта Google.</p>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px">${close}<button class="btn primary" data-auth="allow">Разрешить</button></div>`;
+    else body = `
+      <h2 id="run-title">Подтверждение входа</h2>
+      <div class="muted small">Второй фактор: 6-значный код из приложения-аутентификатора для ${esc(auth.email)}</div>
+      <div class="otp" aria-label="Код подтверждения">${[0, 1, 2, 3, 4, 5].map(i => `<span class="${i < auth.typed ? 'filled' : ''}">${i < auth.typed ? auth.code[i] : ''}</span>`).join('')}</div>
+      <p class="demo-note" style="text-align:center">${auth.typed < 6 ? 'Демо подставляет код само…' : 'Код подставлен. В реальном входе его показывает приложение на телефоне.'}</p>
+      <label class="switch small" style="margin-top:12px"><input type="checkbox" checked><span class="track"></span>Доверять этому устройству 30 дней</label>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px">${close}<button class="btn primary" data-auth="verify" ${auth.typed < 6 ? 'disabled' : ''}>Подтвердить</button></div>`;
+    ov.innerHTML = `<div class="modal">${bar}${body}</div>`;
+    ov.classList.remove('hidden');
+  }
+  function startAuth(mode, email) {
+    auth = { mode, email: email || DEMO_USER.email, step: authSteps(mode)[0], typed: 0,
+      code: String(100000 + Math.floor(Math.random() * 900000)) };
+    drawAuth();
+    if (auth.step === 'otp') typeCode();
+  }
+  function typeCode() {
+    const a = auth;
+    const t = setInterval(() => {
+      if (auth !== a || a.step !== 'otp') return clearInterval(t);
+      a.typed++; drawAuth();
+      if (a.typed >= 6) clearInterval(t);
+    }, 220);
+  }
+  function finishAuth() {
+    const a = auth; auth = null;
+    $('#overlay').classList.add('hidden');
+    if (a.mode === 'google-register') {
+      state.connected = { doctolib: false, google: true };
+      state.manualRuns = []; state.historyFrom = PENDING;
+      state.user = { ...DEMO_USER, since: 'сегодня', via: 'google' }; save();
+      location.hash = '#profile'; render();
+      toast('Аккаунт создан через Google, календарь уже подключён. Осталось подключить Doctolib');
+      return;
+    }
+    state.connected = { doctolib: true, google: true }; state.historyFrom = 0;
+    login({ name: DEMO_USER.name, email: a.email, since: todayLabel(), via: a.mode === 'password' ? 'password' : 'google' });
+    toast('Вход подтверждён вторым фактором');
+  }
+  function onAuthClick(act) {
+    if (act === 'google-login' || act === 'google-register') startAuth(act);
+    else if (act === 'cancel') { auth = null; $('#overlay').classList.add('hidden'); }
+    else if (act === 'pick') { auth.step = 'consent'; drawAuth(); }
+    else if (act === 'allow') { auth.step = 'otp'; drawAuth(); typeCode(); }
+    else if (act === 'verify') finishAuth();
+  }
+
+  function login(user) {
+    state.user = user; save();
+    location.hash = '#dashboard';
+    render();
+  }
+  function todayLabel() { const n = wallNow('Europe/Paris') - 46 * DAY; return `${new Date(n).getUTCDate()} ${MONTHS[new Date(n).getUTCMonth()]} ${new Date(n).getUTCFullYear()}`; }
+
+  document.addEventListener('submit', e => {
+    const form = e.target.closest('[data-form]');
+    if (!form) return;
+    e.preventDefault();
+    if (form.dataset.form === 'login') {
+      startAuth('password', $('#login-email').value.trim() || DEMO_USER.email);
+    } else {
+      const name = $('#reg-name').value.trim(), email = $('#reg-email').value.trim(), pass = $('#reg-pass').value;
+      if (!name || !/^\S+@\S+\.\S+$/.test(email) || pass.length < 8) { toast('Заполните имя, email и пароль от 8 символов'); return; }
+      state.connected = { doctolib: false, google: false };
+      state.manualRuns = [];
+      state.historyFrom = PENDING;
+      state.user = { name, email, since: 'сегодня' }; save();
+      location.hash = '#profile';
+      render();
+      toast('Аккаунт создан. Осталось подключить Doctolib и Google');
+    }
+  });
+
+  document.addEventListener('click', e => {
+    const t = e.target.closest('button, [data-open-run], .ev, a');
+    if (!t) return;
+    if (t.dataset.go) { location.hash = '#' + t.dataset.go; return; }
+    if (t.dataset.auth) { onAuthClick(t.dataset.auth); return; }
+    const a = t.dataset.action;
+    if (a === 'demo-login') { state.connected = { doctolib: true, google: true }; state.historyFrom = 0; login({ name: 'Анна Мартен', email: 'anna.martin@example.com', since: todayLabel() }); }
+    else if (a === 'logout') { state.user = null; save(); location.hash = '#login'; render(); }
+    else if (a === 'reset') { localStorage.removeItem(KEY); state = defaults(); location.hash = '#login'; render(); toast('Демо сброшено'); }
+    else if (a === 'run') runNow();
+    else if (a === 'close-run') $('#overlay').classList.add('hidden');
+    else if (a === 'open-history') { $('#overlay').classList.add('hidden'); historyFilter = 'all'; location.hash = '#history'; render(); }
+    else if (a === 'reconnect') { state.connected.doctolib = true; save(); render(); toast('Doctolib переподключён: новая сессия действительна 14 дней'); }
+    else if (a === 'revoke') { state.connected.google = false; save(); render(); toast('Google отключён. Синхронизация на паузе'); }
+    else if (t.dataset.connect) {
+      t.disabled = true; t.textContent = 'Подключаю…';
+      setTimeout(() => {
+        state.connected[t.dataset.connect] = true;
+        if (state.connected.doctolib && state.connected.google && state.historyFrom === PENDING) state.historyFrom = wallNow(state.schedule.zone);
+        save(); render();
+        toast(t.dataset.connect === 'doctolib' ? 'Doctolib подключён: найдено 3 кабинета' : 'Google подключён: создан календарь Calendar Sync');
+        if (state.connected.doctolib && state.connected.google) setTimeout(() => { location.hash = '#dashboard'; }, 900);
+      }, 1100);
+    }
+    else if (t.dataset.filter) { historyFilter = t.dataset.filter; openRun = null; render(); }
+    else if (t.dataset.openRun) { if (route() !== 'history') { openRun = t.dataset.openRun; location.hash = '#history'; } else { openRun = openRun === t.dataset.openRun ? null : t.dataset.openRun; render(); } }
+    else if (t.classList.contains('ev')) { $('#ev-info').textContent = t.dataset.info; }
+    else if (t.dataset.day) { const i = +t.dataset.day; state.schedule.days[i] = !state.schedule.days[i]; save(); render(); }
+  });
+
+  document.addEventListener('change', e => {
+    const k = e.target.dataset.sched;
+    if (!k) return;
+    const s = state.schedule;
+    if (k === 'enabled') s.enabled = e.target.checked;
+    else if (k === 'zone') s.zone = e.target.value;
+    else s[k] = +e.target.value;
+    if (s.to <= s.from) { s.to = Math.min(24, s.from + 1); toast('Конец окна должен быть позже начала'); }
+    save(); render();
+    toast('Расписание сохранено');
+  });
+
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !running) { auth = null; $('#overlay').classList.add('hidden'); } });
+  window.addEventListener('hashchange', render);
+  // ?demo opens the ready demo account straight away (handy for links from a README or a resume)
+  if (new URLSearchParams(location.search).has('demo') && !state.user) {
+    state.connected = { doctolib: true, google: true }; state.historyFrom = 0;
+    state.user = { name: 'Анна Мартен', email: 'anna.martin@example.com', since: todayLabel() }; save();
+    if (!location.hash || location.hash === '#login') history.replaceState(null, '', location.pathname + location.search + '#dashboard');
+  }
+  setInterval(() => { if (state.user && !running && $('#overlay').classList.contains('hidden') && ['dashboard', 'schedule'].includes(route())) render(); }, 30e3);
+  render();
+})();
+</script>
+</body>
+</html>
